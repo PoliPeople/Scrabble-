@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scrabble Table</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#eedc9a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scrabble">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a game-night companion — quick, chunky, friendly, settles arguments.
+   IDEA: the Bananagrams pouch and its ivory tiles; every word becomes a row of tiles.
+   PICTURE: the searched word set large as tiles with its point count, verdict beside it.
+   COLOUR and TYPE: muted Pantone-style butter-yellow ground, ink-brown, ivory tiles, one tomato accent; Archivo Black tiles + DM Sans.
+   LAYOUT: sticky tab bar; one calm column up to 760px; phone first. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eedc9a,#17140c);--ink:light-dark(#2a1f08,#fbefc8);--soft:light-dark(#6a5524,#c9b98a);
+--card:light-dark(#f7efd2,#231e12);--line:light-dark(#d6c27e,#3a3220);
+--tile:light-dark(#fffaf0,#f6e7b8);--tileink:#2a1f08;--tileedge:light-dark(#d9c690,#a8925a);
+--hot:#e8452c;--ok:light-dark(#1d6b3a,#7fd69c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding-top:env(safe-area-inset-top);position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line)}
+.bar{display:flex;align-items:center;gap:12px;padding-block:10px;flex-wrap:wrap}
+.logo{display:flex;gap:3px}.logo span{width:24px;height:26px;display:grid;place-items:center;font:14px "Archivo Black";background:var(--tile);color:var(--tileink);border-radius:4px;box-shadow:0 2px 0 var(--tileedge)}
+nav{display:flex;gap:6px;margin-inline-start:auto}
+nav a{padding:10px 16px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:700;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+section.view{display:none;padding-block:24px 64px}section.view.on{display:block}
+h1,h2{font-family:"Archivo Black",sans-serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0 0 12px}
+h1{font-size:clamp(30px,6vw,46px)}h2{font-size:clamp(24px,4.5vw,32px);margin-top:40px}
+.sub{color:var(--soft);margin:0 0 18px}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input[type=text],input[type=search],select{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;width:100%}
+input:focus-visible,button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.search{position:relative}.search input{font-size:22px;padding:14px 16px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tiles{display:flex;flex-wrap:wrap;gap:clamp(4px,1vw,8px);margin:22px 0 10px}
+.t{width:clamp(38px,10vw,62px);aspect-ratio:1;display:grid;place-items:center;background:var(--tile);color:var(--tileink);font:clamp(20px,5.6vw,34px) "Archivo Black";border-radius:8px;box-shadow:0 4px 0 var(--tileedge),0 6px 10px rgb(0 0 0/.12);animation:drop .28s ease-out backwards}
+.tiles.sm .t{width:30px;font-size:16px;border-radius:5px;box-shadow:0 2px 0 var(--tileedge)}
+@keyframes drop{from{transform:translateY(-10px) rotate(-6deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.t{animation:none}}
+.verdict{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-weight:700;font-size:19px}
+.pill{padding:3px 12px;border-radius:999px;font-size:15px;white-space:nowrap}
+.yes{background:var(--ok);color:var(--bg)}.no{background:var(--hot);color:#fff}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:16px}
+.card h3{margin:0 0 6px;font-size:13px;color:var(--soft);font-weight:700}
+.def{margin:6px 0}.def i{color:var(--soft);font-style:normal;font-weight:700;margin-inline-end:6px}
+.muted{color:var(--soft);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:2px solid var(--line);background:var(--tile);color:var(--tileink);border-radius:8px;padding:5px 10px;font-weight:700;letter-spacing:.04em;cursor:pointer;min-height:36px}
+.chip.root{opacity:.5}
+.chip .x{margin-inline-start:6px;color:var(--hot);font-weight:900}
+.chip.bad{border-color:var(--hot);border-style:dashed}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 14px;min-height:40px;cursor:pointer;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.players{display:grid;gap:8px}
+.player{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.drop{display:block;border:3px dashed var(--ink);border-radius:16px;padding:22px;text-align:center;cursor:pointer;font-weight:700;margin-top:14px;background:var(--card)}
+.drop input{display:none}
+.shot{max-width:100%;border-radius:12px;display:block;margin-top:12px;max-height:340px}
+.score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}
+.score .big{font:30px "Archivo Black";text-align:right}
+.win{background:var(--ink);color:var(--bg);border-radius:16px;padding:18px;margin-top:16px;font:clamp(22px,5vw,30px)/1.15 "Archivo Black"}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:10px}
+audio{width:100%;display:block;margin-top:12px}
+.time{font:22px "Archivo Black";font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;height:120px;margin-top:12px;background:var(--card);border:2px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.marks{display:grid;gap:6px;margin-top:10px}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+details summary{cursor:pointer;font-weight:700;min-height:36px}
+@media(max-width:600px){.bar{gap:8px}nav{margin-inline-start:0;width:100%}nav a{flex:1;justify-content:center}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="logo" aria-label="Scrabble"><span>S</span><span>C</span><span>R</span><span>A</span><span>B</span><span>B</span><span>L</span><span>E</span></div>
+  <nav><a href="#words" id="nav-words">Words</a><a href="#replay" id="nav-replay">Replay</a><a href="#points" id="nav-points">Points</a></nav>
+</div></header>
+
+<main class="wrap">
+<section class="view" id="v-words">
+  <h1>Is it a word?</h1>
+  <p class="sub" id="lexinfo">Loading the lexicon…</p>
+  <form class="search" id="sf" autocomplete="off"><input type="search" id="q" placeholder="Type a word" aria-label="Word to check" enterkeyhint="search" autocapitalize="characters" spellcheck="false"></form>
+  <div class="tiles" id="tiles" aria-hidden="true"></div>
+  <div class="verdict" id="verdict"></div>
+  <div class="card" id="defcard" hidden><h3>Definition</h3><div id="defs"></div></div>
+  <div class="card" id="stealcard" hidden><h3>Steals — add tiles to make</h3><div id="steals"></div>
+    <p class="muted" style="margin:8px 0 0">Faded words keep the original intact (e.g. just adding S) — most tables don't allow those.</p></div>
+  <div class="card"><h3>House rules</h3>
+    <div class="row"><span>Minimum word length</span>
+      <div class="seg" id="minlen"><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div></div>
+    <p class="muted" style="margin:8px 0 0">Lexicon: 274,926 English words (Letterpress / SOWPODS-style list, includes words like QI and ZA). Definitions from WordNet, with Claude filling in rare words.</p>
+  </div>
+  <div class="card" id="histcard" hidden><h3>Recent</h3><div class="chips" id="hist"></div></div>
+</section>
+
+<section class="view" id="v-replay">
+  <h1>Who said it first?</h1>
+  <p class="sub">Record the game’s audio, then scrub back to the moment two people called a word. Slow it down and check the sound waveform to see whose voice came first.</p>
+  <label class="drop"><input type="file" id="vid" accept="audio/*,video/*">Load the game recording</label>
+  <p class="muted">Record with your phone’s voice recorder (Voice Memos on iPhone, Recorder on Android) with the phone in the middle of the table. When the game ends, stop it and load the file here.</p>
+  <div id="player" hidden>
+    <audio id="v" controls preload="auto"></audio>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      <span class="time" id="tnow">0:00.0</span>
+      <div class="seg" id="speed"><button type="button" data-v="1">1×</button><button type="button" data-v="0.5">½×</button><button type="button" data-v="0.25">¼×</button></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost" type="button" data-j="-10">−10s</button><button class="btn ghost" type="button" data-j="-2">−2s</button>
+      <button class="btn ghost" type="button" data-j="-0.1">−0.1s</button><button class="btn" type="button" id="pp">Play</button>
+      <button class="btn ghost" type="button" data-j="0.1">+0.1s</button><button class="btn ghost" type="button" data-j="2">+2s</button>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" id="mark">Mark this moment</button><button class="btn ghost" type="button" id="wavebtn">Show sound waveform</button></div>
+    <div class="fig" id="wave" hidden><canvas id="wc"></canvas></div>
+    <p class="muted" id="wavenote" hidden>Showing 6 seconds around the playhead. Each spike is a voice; the first spike after silence is whoever called first. Tap the waveform to jump there.</p>
+    <div class="marks" id="marks"></div>
+  </div>
+</section>
+
+<section class="view" id="v-points">
+  <h1>Who won?</h1>
+  <p class="sub">Photograph the table at the end. Each tile is a point.</p>
+  <label style="display:block"><span class="muted">Anything that helps read the photo (optional)</span>
+    <input type="text" id="hint" placeholder="e.g. 3 players, one on each side"></label>
+  <label class="drop" id="drop"><input type="file" id="photo" accept="image/*" capture="environment">Take or choose a photo of the table</label>
+  <img class="shot" id="shot" alt="Your table photo" hidden>
+  <p id="cstat" class="muted" role="status"></p>
+  <div id="results"></div>
+  <div class="row" style="margin-top:12px"><button class="btn ghost" type="button" id="addp">Add a player by hand</button></div>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('snatch.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('snatch.'+k,JSON.stringify(v))}catch(e){}}};
+let claudeP=null;const getSample=()=>claudeP||(claudeP=(window.claude&&claude.use)?claude.use('sample').catch(()=>null):Promise.resolve(null));
+
+/* ---------- tabs ---------- */
+function route(){const t=['#replay','#points'].includes(location.hash)?location.hash.slice(1):'words';
+  for(const v of ['words','replay','points']){$('#v-'+v).classList.toggle('on',v===t);$('#nav-'+v).toggleAttribute('aria-current',v===t);if(v===t)$('#nav-'+v).setAttribute('aria-current','page')}}
+addEventListener('hashchange',route);route();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+getSample().then(s=>{if(!s){$('#drop').hidden=true;$('#hint').closest('label').hidden=true;$('#v-points .sub').textContent='Add each player’s words below. Each tile is a point.';manual()}});
+
+/* ---------- lexicon ---------- */
+let WORDS=null,BYLEN=[];const defCache={};
+let minLen=store.get('minlen',3);
+function setMin(v){minLen=v;store.set('minlen',v);for(const b of $('#minlen').children)b.setAttribute('aria-pressed',+b.dataset.v===v);if($('#q').value)lookup($('#q').value)}
+$('#minlen').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMin(+b.dataset.v)});setMin(minLen);
+fetch('words.txt').then(r=>r.text()).then(t=>{const a=t.split('\n').map(w=>w.trim().toLowerCase()).filter(Boolean);WORDS=new Set(a);
+  for(const w of a)(BYLEN[w.length]||(BYLEN[w.length]=[])).push(w);
+  $('#lexinfo').textContent='Search any word to check it’s allowed, see what it means, and find ways to steal it.';
+  if($('#q').value)lookup($('#q').value);if(results)renderResults()}).catch(()=>{$('#lexinfo').textContent='Couldn’t load the word list — try reloading.'});
+const ok=w=>WORDS&&w.length>=minLen&&WORDS.has(w);
+async function shard(c){if(!defCache[c])defCache[c]=fetch('defs/'+c+'.json').then(r=>r.json()).catch(()=>({}));return defCache[c]}
+function stems(w){const c=[w],add=x=>{if(x.length>1&&!c.includes(x))c.push(x)};
+  if(w.endsWith('ies'))add(w.slice(0,-3)+'y');if(w.endsWith('es'))add(w.slice(0,-2));if(w.endsWith('s'))add(w.slice(0,-1));
+  if(w.endsWith('ied'))add(w.slice(0,-3)+'y');if(w.endsWith('ed')){add(w.slice(0,-2));add(w.slice(0,-1));if(w[w.length-3]===w[w.length-4])add(w.slice(0,-3))}
+  if(w.endsWith('ing')){add(w.slice(0,-3));add(w.slice(0,-3)+'e');if(w[w.length-4]===w[w.length-5])add(w.slice(0,-4))}
+  for(const s of['iest','ier']){if(w.endsWith(s))add(w.slice(0,-s.length)+'y')}
+  for(const s of['est','er','ly','ness']){if(w.endsWith(s)){add(w.slice(0,-s.length));add(w.slice(0,-s.length)+'e')}}
+  return c}
+const POS={n:'noun',v:'verb',adj:'adjective',adv:'adverb'};
+let seq=0;
+async function lookup(raw){const w=raw.toLowerCase().replace(/[^a-z]/g,'');const my=++seq;
+  $('#tiles').innerHTML=w.split('').map((c,i)=>`<span class="t" style="animation-delay:${i*25}ms">${c.toUpperCase()}</span>`).join('');
+  if(!w){$('#verdict').innerHTML='';$('#defcard').hidden=$('#stealcard').hidden=true;return}
+  if(!WORDS){$('#verdict').innerHTML='<span class="muted">Loading lexicon…</span>';return}
+  const inLex=WORDS.has(w),good=inLex&&w.length>=minLen;
+  $('#verdict').innerHTML=`<span class="pill ${good?'yes':'no'}">${good?'Playable':inLex?'Too short for your rules':'Not in the lexicon'}</span><span>${w.length} tile${w.length>1?'s':''} · ${w.length} point${w.length>1?'s':''}</span>`;
+  if(good)addHist(w);
+  renderSteals(w);
+  $('#defcard').hidden=false;$('#defs').innerHTML='<span class="spin"></span>';
+  let html='',found=false;
+  for(const s of stems(w)){const d=(await shard(s[0]))[s];if(my!==seq)return;
+    if(d){found=true;if(s!==w)html+=`<p class="muted" style="margin:0">Form of <b>${esc(s.toUpperCase())}</b></p>`;
+      html+=d.map(x=>{const[p,g]=x.split('|');return`<p class="def"><i>${POS[p]||p}</i>${esc(g)}</p>`}).join('');break}}
+  if(found){$('#defs').innerHTML=html;return}
+  if(!inLex){$('#defs').innerHTML='<p class="def muted">No definition — this word isn’t in the lexicon.</p>';return}
+  const sample=await getSample();if(my!==seq)return;
+  if(!sample){$('#defs').innerHTML=`<p class="def muted">It’s a valid word, but there’s no definition on file. <a href="https://en.wiktionary.org/wiki/${encodeURIComponent(w)}">Look it up on Wiktionary</a>.</p>`;return}
+  $('#defs').innerHTML='<p class="def muted"><span class="spin"></span> Asking Claude — this is a rarer word…</p>';
+  try{const r=await sample(`Define the word "${w}" as it is accepted in word games such as Scrabble (Collins Scrabble Words). It may be a rare, dialect, archaic or inflected form. Reply ONLY with JSON: {"pos":"noun|verb|adjective|adverb|interjection|other","definition":"plain definition, max 25 words","base":"base word if this is an inflected form, else empty"}`,{modelTier:'quick',cache:true});
+    if(my!==seq)return;const j=JSON.parse(r.text.slice(r.text.indexOf('{'),r.text.lastIndexOf('}')+1));
+    $('#defs').innerHTML=(j.base?`<p class="muted" style="margin:0">Form of <b>${esc(String(j.base).toUpperCase())}</b></p>`:'')+`<p class="def"><i>${esc(j.pos||'')}</i>${esc(j.definition||'')}</p><p class="muted" style="margin:0">Definition written by Claude — may be imperfect for very obscure words.</p>`}
+  catch(e){if(my===seq)$('#defs').innerHTML=`<p class="def muted">Valid word, but the definition couldn’t be fetched. <a href="https://en.wiktionary.org/wiki/${encodeURIComponent(w)}">Try Wiktionary</a>.</p>`}}
+function counts(w){const c=new Uint8Array(26);for(const ch of w)c[ch.charCodeAt(0)-97]++;return c}
+function renderSteals(w){if(w.length<2||!WORDS.has(w)){$('#stealcard').hidden=true;return}
+  const base=counts(w);let html='';
+  for(const extra of[1,2]){const list=(BYLEN[w.length+extra]||[]).filter(x=>{const c=counts(x);for(let i=0;i<26;i++)if(c[i]<base[i])return false;return true});
+    list.sort((a,b)=>(a.includes(w)-b.includes(w))||a.localeCompare(b));
+    if(!list.length)continue;
+    const shown=list.slice(0,48);
+    html+=`<p style="margin:10px 0 0;font-weight:700">+${extra} tile${extra>1?'s':''} <span class="muted">(${list.length})</span></p><div class="chips">${shown.map(x=>`<button type="button" class="chip${x.includes(w)?' root':''}" data-w="${x}">${x.toUpperCase()}</button>`).join('')}</div>${list.length>48?`<p class="muted" style="margin:4px 0 0">+${list.length-48} more</p>`:''}`}
+  $('#steals').innerHTML=html||'<p class="muted" style="margin:0">No steals with one or two extra tiles.</p>';$('#stealcard').hidden=false}
+$('#steals').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b){$('#q').value=b.dataset.w;lookup(b.dataset.w);scrollTo({top:0,behavior:'smooth'})}});
+let hist=store.get('hist',[]);
+function addHist(w){hist=[w,...hist.filter(x=>x!==w)].slice(0,16);store.set('hist',hist);showHist()}
+function showHist(){$('#histcard').hidden=!hist.length;$('#hist').innerHTML=hist.map(x=>`<button type="button" class="chip" data-w="${esc(x)}">${esc(x.toUpperCase())}</button>`).join('')}
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b){$('#q').value=b.dataset.w;lookup(b.dataset.w)}});showHist();
+let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>lookup(e.target.value),180)});
+$('#sf').addEventListener('submit',e=>{e.preventDefault();lookup($('#q').value);$('#q').blur()});
+
+/* ---------- players + counter ---------- */
+let results=null;
+$('#addp').onclick=()=>{results=results||[];results.push({name:'Player '+(results.length+1),words:[]});renderResults()};
+function shrink(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const m=1600,s=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.85)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+$('#photo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  $('#shot').src=URL.createObjectURL(f);$('#shot').hidden=false;
+  const st=$('#cstat');const sample=await getSample();
+  if(!sample){st.textContent='Photo reading isn’t available here — add each player’s words below by hand.';manual();return}
+  st.innerHTML='<span class="spin"></span> Reading the tiles…';
+  try{const lim=await sample.limits?.();if(lim&&!lim.images)throw{code:'no_images'};
+    const blob=await shrink(f);
+    const r=await sample(`This photo shows the end of a word-snatching game played with Bananagrams letter tiles. Each player keeps the words they made in a group in front of them, so each cluster of words on a side of the table belongs to one player. ${$('#hint').value?'Hint from the players: '+$('#hint').value+'.':''}
+Work out how many players there are from the clusters. Label each player by where their words sit in the photo (e.g. "Bottom (nearest camera)", "Left side", "Top"). Read every word carefully, letter by letter (tiles may be rotated or upside down). Ignore loose tiles that are not part of a word. Reply ONLY with JSON: {"players":[{"name":"<position label>","words":["WORD",...]}],"unsure":["words you could not read confidently"],"note":"one short sentence on anything ambiguous"}`,{images:[blob],modelTier:'complex'});
+    const j=JSON.parse(r.text.slice(r.text.indexOf('{'),r.text.lastIndexOf('}')+1));
+    results=(j.players||[]).map((p,i)=>({name:String(p.name||'Player '+(i+1)),words:(p.words||[]).map(w=>String(w).toLowerCase().replace(/[^a-z]/g,'')).filter(Boolean)}));
+    st.textContent=(j.note?j.note+' ':'')+((j.unsure||[]).length?'Double-check: '+j.unsure.join(', ')+'. ':'')+'Tap ✕ to remove a misread word, or add missing ones.';renderResults()}
+  catch(err){st.textContent=err&&err.code==='not_granted'?'Claude access was declined — add the words by hand below.':'Couldn’t read the photo ('+(err&&err.message||'error')+'). Add the words by hand below, or try a sharper, top-down photo.';manual()}});
+function manual(){if(!results){results=[{name:'Player 1',words:[]},{name:'Player 2',words:[]}];renderResults()}}
+function renderResults(){if(!results)return;
+  if(!results.length){$('#results').innerHTML='';return}const sc=results.map(r=>({...r,pts:r.words.reduce((s,w)=>s+w.length,0)}));const top=Math.max(...sc.map(s=>s.pts));const lead=sc.filter(s=>s.pts===top);
+  $('#results').innerHTML=(top>0?`<div class="win">${lead.length>1?'Tie — '+lead.map(l=>esc(l.name)).join(' & '):esc(lead[0].name)+' wins'} with ${top} tiles</div>`:'')+
+  sc.map((r,i)=>`<div class="card"><div class="score"><h3 style="font-size:20px;color:inherit;margin:0">${esc(r.name)}</h3><span class="big">${r.pts}</span></div>
+    <div class="chips">${r.words.map((w,k)=>`<button type="button" class="chip${WORDS&&!ok(w)?' bad':''}" data-p="${i}" data-k="${k}" title="${WORDS&&!ok(w)?'Not in lexicon':''}">${esc(w.toUpperCase())}<span class="x" aria-label="remove">✕</span></button>`).join('')||'<span class="muted">No words yet</span>'}</div>
+    <form class="add" data-p="${i}"><input type="text" placeholder="Add a word" aria-label="Add a word for ${esc(r.name)}" autocapitalize="characters"><button class="btn" type="submit">Add</button></form></div>`).join('')+
+  (sc.some(r=>r.words.some(w=>WORDS&&!ok(w)))?'<p class="muted">Dashed words aren’t in the lexicon — check the photo read them right, then remove them if they’re not allowed.</p>':'')}
+$('#results').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){results[b.dataset.p].words.splice(+b.dataset.k,1);renderResults()}});
+$('#results').addEventListener('submit',e=>{e.preventDefault();const f=e.target,i=+f.dataset.p,v=f.querySelector('input').value.toLowerCase().replace(/[^a-z\s]/g,'');
+  results[i].words.push(...v.split(/\s+/).filter(Boolean));renderResults();const inp=document.querySelector(`.add[data-p="${i}"] input`);if(inp)inp.focus()});
+
+/* ---------- replay ---------- */
+const V=$('#v');let audio=null,marks=[];
+const fmt=t=>{const m=Math.floor(t/60),s=(t%60);return m+':'+(s<10?'0':'')+s.toFixed(1)};
+$('#vid').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;V.src=URL.createObjectURL(f);V._file=f;$('#player').hidden=false;audio=null;$('#wave').hidden=$('#wavenote').hidden=true;$('#wavebtn').disabled=false;$('#wavebtn').textContent='Show sound waveform';marks=[];drawMarks();setSpeed(1)});
+function setSpeed(v){V.playbackRate=v;V.preservesPitch=true;for(const b of $('#speed').children)b.setAttribute('aria-pressed',+b.dataset.v===v)}
+$('#speed').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSpeed(+b.dataset.v)});
+document.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{V.pause();V.currentTime=Math.max(0,Math.min(V.duration||0,V.currentTime+ +b.dataset.j))});
+$('#pp').onclick=()=>{V.paused?V.play().catch(()=>{}):V.pause()};
+V.addEventListener('play',()=>$('#pp').textContent='Pause');V.addEventListener('pause',()=>$('#pp').textContent='Play');
+function tick(){$('#tnow').textContent=fmt(V.currentTime||0);if(audio)drawWave()}
+V.addEventListener('timeupdate',tick);V.addEventListener('seeked',tick);
+(function loop(){if(!V.paused&&audio)drawWave();requestAnimationFrame(loop)})();
+$('#mark').onclick=()=>{marks.push(V.currentTime);marks.sort((a,b)=>a-b);drawMarks()};
+function drawMarks(){$('#marks').innerHTML=marks.map((t,i)=>`<div class="row"><button class="btn ghost" type="button" data-go="${t}">Jump to ${fmt(t)}</button><button class="btn ghost" type="button" data-del="${i}" aria-label="Delete mark">✕</button></div>`).join('')}
+$('#marks').addEventListener('click',e=>{const g=e.target.closest('[data-go]'),d=e.target.closest('[data-del]');if(g){V.currentTime=Math.max(0,+g.dataset.go-3);V.play().catch(()=>{})}if(d){marks.splice(+d.dataset.del,1);drawMarks()}});
+$('#wavebtn').onclick=async()=>{const f=V._file;if(!f)return;const b=$('#wavebtn');
+  if(f.size>400e6){b.textContent='Recording too long for the waveform (over 400 MB)';b.disabled=true;return}
+  b.disabled=true;b.innerHTML='<span class="spin"></span> Analysing sound…';
+  try{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();const buf=await new Promise((res,rej)=>{f.arrayBuffer().then(ab=>{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)},rej)});
+    const ch=buf.getChannelData(0),rate=200,step=Math.floor(buf.sampleRate/rate),n=Math.floor(ch.length/step),env=new Float32Array(n);let mx=0;
+    for(let i=0;i<n;i++){let s=0;for(let j=i*step,e=j+step;j<e;j++){const v=ch[j];s+=v*v}env[i]=Math.sqrt(s/step);if(env[i]>mx)mx=env[i]}
+    for(let i=0;i<n;i++)env[i]/=mx||1;audio={env,rate};ac.close&&ac.close();
+    $('#wave').hidden=$('#wavenote').hidden=false;b.textContent='Waveform on';drawWave()}
+  catch(e){b.textContent='Couldn’t read the sound from this file';}};
+const span=6;
+function drawWave(){const c=$('#wc'),W=c.clientWidth,H=c.clientHeight;if(!W)return;const dpr=devicePixelRatio||1;if(c.width!==W*dpr){c.width=W*dpr;c.height=H*dpr}
+  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);const cs=getComputedStyle(document.body);
+  const t0=V.currentTime-span/2,{env,rate}=audio;x.fillStyle=cs.color;
+  for(let px=0;px<W;px++){const t=t0+px/W*span,i=Math.floor(t*rate);if(i<0||i>=env.length)continue;const h=Math.max(1,Math.sqrt(env[i])*(H-16));x.fillRect(px,(H-h)/2,1,h)}
+  x.fillStyle='#e8452c';x.fillRect(W/2-1,0,2,H);
+  x.font='12px DM Sans,sans-serif';x.fillStyle=cs.color;for(let s=Math.ceil(t0);s<t0+span;s++){if(s<0)continue;const px=(s-t0)/span*W;x.fillRect(px,H-6,1,6);if(W>360)x.fillText(fmt(s).replace('.0',''),px+3,12)}}
+$('#wave').addEventListener('pointerdown',e=>{if(!audio)return;const r=e.currentTarget.getBoundingClientRect();V.pause();V.currentTime=Math.max(0,V.currentTime+((e.clientX-r.left)/r.width-.5)*span)});
+new ResizeObserver(()=>{if(audio)drawWave()}).observe($('#wave'));
+}
+</script>
+</body>
+</html>
