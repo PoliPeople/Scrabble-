@@ -88,7 +88,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px}
 <body>
 <header><div class="wrap bar">
   <div class="logo" aria-label="Scrabble"><span>S</span><span>C</span><span>R</span><span>A</span><span>B</span><span>B</span><span>L</span><span>E</span></div>
-  <nav><a href="#words" id="nav-words">Words</a><a href="#replay" id="nav-replay">Replay</a><a href="#points" id="nav-points">Points</a></nav>
+  <nav><a href="#words" id="nav-words">Words</a><a href="#replay" id="nav-replay">Replay</a></nav>
 </div></header>
 
 <main class="wrap">
@@ -132,7 +132,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px}
   </div>
 </section>
 
-<section class="view" id="v-points">
+<section class="view" id="v-points" hidden>
   <h1>Who won?</h1>
   <p class="sub">Photograph the table at the end. Each tile is a point.</p>
   <label style="display:block"><span class="muted">Anything that helps read the photo (optional)</span>
@@ -153,8 +153,8 @@ const store={get(k,d){try{const v=localStorage.getItem('snatch.'+k);return v==nu
 let claudeP=null;const getSample=()=>claudeP||(claudeP=(window.claude&&claude.use)?claude.use('sample').catch(()=>null):Promise.resolve(null));
 
 /* ---------- tabs ---------- */
-function route(){const t=['#replay','#points'].includes(location.hash)?location.hash.slice(1):'words';
-  for(const v of ['words','replay','points']){$('#v-'+v).classList.toggle('on',v===t);$('#nav-'+v).toggleAttribute('aria-current',v===t);if(v===t)$('#nav-'+v).setAttribute('aria-current','page')}}
+function route(){const t=location.hash==='#replay'?'replay':'words';
+  for(const v of ['words','replay']){$('#v-'+v).classList.toggle('on',v===t);$('#nav-'+v).toggleAttribute('aria-current',v===t);if(v===t)$('#nav-'+v).setAttribute('aria-current','page')}}
 addEventListener('hashchange',route);route();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 getSample().then(s=>{if(!s){$('#drop').hidden=true;$('#hint').closest('label').hidden=true;$('#v-points .sub').textContent='Add each player’s words below. Each tile is a point.';manual()}});
