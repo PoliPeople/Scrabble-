@@ -99,8 +99,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px}
   <div class="tiles" id="tiles" aria-hidden="true"></div>
   <div class="verdict" id="verdict"></div>
   <div class="card" id="defcard" hidden><h3>Definition</h3><div id="defs"></div></div>
-  <div class="card" id="stealcard" hidden><h3>Steals — add tiles to make</h3><div id="steals"></div>
-    <p class="muted" style="margin:8px 0 0">Faded words keep the original intact (e.g. just adding S) — most tables don't allow those.</p></div>
+  
   <div class="card"><h3>House rules</h3>
     <div class="row"><span>Minimum word length</span>
       <div class="seg" id="minlen"><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div></div>
@@ -166,7 +165,7 @@ function setMin(v){minLen=v;store.set('minlen',v);for(const b of $('#minlen').ch
 $('#minlen').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMin(+b.dataset.v)});setMin(minLen);
 fetch('words.txt').then(r=>r.text()).then(t=>{const a=t.split('\n').map(w=>w.trim().toLowerCase()).filter(Boolean);WORDS=new Set(a);
   for(const w of a)(BYLEN[w.length]||(BYLEN[w.length]=[])).push(w);
-  $('#lexinfo').textContent='Search any word to check it’s allowed, see what it means, and find ways to steal it.';
+  $('#lexinfo').textContent='Search any word to check it’s allowed and see what it means.';
   if($('#q').value)lookup($('#q').value);if(results)renderResults()}).catch(()=>{$('#lexinfo').textContent='Couldn’t load the word list — try reloading.'});
 const ok=w=>WORDS&&w.length>=minLen&&WORDS.has(w);
 async function shard(c){if(!defCache[c])defCache[c]=fetch('defs/'+c+'.json').then(r=>r.json()).catch(()=>({}));return defCache[c]}
@@ -181,7 +180,7 @@ const POS={n:'noun',v:'verb',adj:'adjective',adv:'adverb'};
 let seq=0;
 async function lookup(raw){const w=raw.toLowerCase().replace(/[^a-z]/g,'');const my=++seq;
   $('#tiles').innerHTML=w.split('').map((c,i)=>`<span class="t" style="animation-delay:${i*25}ms">${c.toUpperCase()}</span>`).join('');
-  if(!w){$('#verdict').innerHTML='';$('#defcard').hidden=$('#stealcard').hidden=true;return}
+  if(!w){$('#verdict').innerHTML='';$('#defcard').hidden=true;return}
   if(!WORDS){$('#verdict').innerHTML='<span class="muted">Loading lexicon…</span>';return}
   const inLex=WORDS.has(w),good=inLex&&w.length>=minLen;
   $('#verdict').innerHTML=`<span class="pill ${good?'yes':'no'}">${good?'Playable':inLex?'Too short for your rules':'Not in the lexicon'}</span><span>${w.length} tile${w.length>1?'s':''} · ${w.length} point${w.length>1?'s':''}</span>`;
@@ -202,7 +201,7 @@ async function lookup(raw){const w=raw.toLowerCase().replace(/[^a-z]/g,'');const
     $('#defs').innerHTML=(j.base?`<p class="muted" style="margin:0">Form of <b>${esc(String(j.base).toUpperCase())}</b></p>`:'')+`<p class="def"><i>${esc(j.pos||'')}</i>${esc(j.definition||'')}</p><p class="muted" style="margin:0">Definition written by Claude — may be imperfect for very obscure words.</p>`}
   catch(e){if(my===seq)$('#defs').innerHTML=`<p class="def muted">Valid word, but the definition couldn’t be fetched. <a href="https://en.wiktionary.org/wiki/${encodeURIComponent(w)}">Try Wiktionary</a>.</p>`}}
 function counts(w){const c=new Uint8Array(26);for(const ch of w)c[ch.charCodeAt(0)-97]++;return c}
-function renderSteals(w){if(w.length<2||!WORDS.has(w)){$('#stealcard').hidden=true;return}
+function renderSteals(w){return;if(w.length<2||!WORDS.has(w)){$('#stealcard').hidden=true;return}
   const base=counts(w);let html='';
   for(const extra of[1,2]){const list=(BYLEN[w.length+extra]||[]).filter(x=>{const c=counts(x);for(let i=0;i<26;i++)if(c[i]<base[i])return false;return true});
     list.sort((a,b)=>(a.includes(w)-b.includes(w))||a.localeCompare(b));
@@ -210,7 +209,6 @@ function renderSteals(w){if(w.length<2||!WORDS.has(w)){$('#stealcard').hidden=tr
     const shown=list.slice(0,48);
     html+=`<p style="margin:10px 0 0;font-weight:700">+${extra} tile${extra>1?'s':''} <span class="muted">(${list.length})</span></p><div class="chips">${shown.map(x=>`<button type="button" class="chip${x.includes(w)?' root':''}" data-w="${x}">${x.toUpperCase()}</button>`).join('')}</div>${list.length>48?`<p class="muted" style="margin:4px 0 0">+${list.length-48} more</p>`:''}`}
   $('#steals').innerHTML=html||'<p class="muted" style="margin:0">No steals with one or two extra tiles.</p>';$('#stealcard').hidden=false}
-$('#steals').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b){$('#q').value=b.dataset.w;lookup(b.dataset.w);scrollTo({top:0,behavior:'smooth'})}});
 let hist=store.get('hist',[]);
 function addHist(w){hist=[w,...hist.filter(x=>x!==w)].slice(0,16);store.set('hist',hist);showHist()}
 function showHist(){$('#histcard').hidden=!hist.length;$('#hist').innerHTML=hist.map(x=>`<button type="button" class="chip" data-w="${esc(x)}">${esc(x.toUpperCase())}</button>`).join('')}
