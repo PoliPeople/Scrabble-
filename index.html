@@ -54,6 +54,16 @@ input:focus-visible,button:focus-visible,a:focus-visible,select:focus-visible{ou
 .pill{padding:3px 12px;border-radius:999px;font-size:15px;white-space:nowrap}
 .yes{background:var(--ok);color:var(--bg)}.no{background:var(--hot);color:#fff}
 .card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:16px}
+textarea{width:100%;font:inherit;font-size:16px;color:inherit;background:var(--tile);border:2px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical}
+.judge{margin-top:16px;border-radius:16px;padding:16px 18px;color:#fff;font-weight:700}
+.judge b{display:block;font:clamp(24px,6vw,34px)/1.1 "Archivo Black",sans-serif;margin-bottom:4px}
+.judge.right{background:#1f8a4c;animation:pop .45s ease-out}.judge.wrong{background:#d63a24;animation:shake .45s ease-out}
+.tiles.right .t{background:#c9f0d4;box-shadow:0 4px 0 #1f8a4c;transition:background .3s}.tiles.wrong .t{background:#f8c9c0;box-shadow:0 4px 0 #d63a24;transition:background .3s}
+.judge .vote{display:flex;gap:8px;margin-top:10px}.judge .vote .btn{background:#fff;color:#2a1f08}
+.judge.ask{background:var(--ink);color:var(--bg)}
+@keyframes pop{0%{transform:scale(.85);opacity:0}60%{transform:scale(1.04)}to{transform:none}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){.judge.right,.judge.wrong{animation:none}}
 .card h3{margin:0 0 6px;font-size:13px;color:var(--soft);font-weight:700}
 .def{margin:6px 0}.def i{color:var(--soft);font-style:normal;font-weight:700;margin-inline-end:6px}
 .muted{color:var(--soft);font-size:14px}
@@ -95,9 +105,13 @@ details summary{cursor:pointer;font-weight:700;min-height:36px}
 <section class="view" id="v-words">
   <h1>Is it a word?</h1>
   <p class="sub" id="lexinfo">Loading the lexicon…</p>
-  <form class="search" id="sf" autocomplete="off"><input type="search" id="q" placeholder="Type a word" aria-label="Word to check" enterkeyhint="search" autocapitalize="characters" spellcheck="false"></form>
+  <form class="search" id="sf" autocomplete="off"><input type="text" id="q" placeholder="Type a word" aria-label="Word to check" enterkeyhint="go" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="text"></form>
   <div class="tiles" id="tiles" aria-hidden="true"></div>
   <div class="verdict" id="verdict"></div>
+  <form class="card" id="guess" hidden autocomplete="off"><h3>What does it mean? Write the definition</h3>
+    <textarea id="gdef" rows="3" placeholder="e.g. to grab something quickly"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn" type="submit" id="gbtn">Check my definition</button></div></form>
+  <div class="judge" id="judge" hidden role="status"></div>
   <div class="card" id="defcard" hidden><h3>Definition</h3><div id="defs"></div></div>
   
   <div class="card"><h3>House rules</h3>
@@ -177,29 +191,42 @@ function stems(w){const c=[w],add=x=>{if(x.length>1&&!c.includes(x))c.push(x)};
   for(const s of['est','er','ly','ness']){if(w.endsWith(s)){add(w.slice(0,-s.length));add(w.slice(0,-s.length)+'e')}}
   return c}
 const POS={n:'noun',v:'verb',adj:'adjective',adv:'adverb'};
-let seq=0;
-async function lookup(raw){const w=raw.toLowerCase().replace(/[^a-z]/g,'');const my=++seq;
+let seq=0,cur='';
+async function getDefs(w){for(const s of stems(w)){const d=(await shard(s[0]))[s];
+    if(d)return{lemma:s,list:d.map(x=>{const[p,g]=x.split('|');return{pos:POS[p]||p,def:g}})}}return null}
+function showDefs(d,ai,base){let h='';if(base&&base!==cur)h+=`<p class="muted" style="margin:0">Form of <b>${esc(base.toUpperCase())}</b></p>`;
+  h+=d.map(x=>`<p class="def"><i>${esc(x.pos||'')}</i>${esc(x.def||'')}</p>`).join('');
+  if(ai)h+='<p class="muted" style="margin:0">Definition written by Claude.</p>';
+  $('#defs').innerHTML=h||`<p class="def muted">No definition on file. <a href="https://en.wiktionary.org/wiki/${encodeURIComponent(cur)}">Look it up on Wiktionary</a>.</p>`;$('#defcard').hidden=false}
+function resetGuess(){$('#guess').hidden=true;$('#judge').hidden=true;$('#judge').className='judge';$('#defcard').hidden=true;$('#tiles').classList.remove('right','wrong')}
+function verdictFx(ok,reason){const j=$('#judge');j.hidden=false;j.className='judge '+(ok?'right':'wrong');
+  j.innerHTML=`<b>${ok?'✓ Correct':'✗ Not quite'}</b>${reason?esc(reason):''}`;$('#tiles').classList.add(ok?'right':'wrong');
+  try{navigator.vibrate&&navigator.vibrate(ok?40:[60,40,60])}catch(e){}}
+async function lookup(raw){const w=raw.toLowerCase().replace(/[^a-z]/g,'');const my=++seq;cur=w;resetGuess();
   $('#tiles').innerHTML=w.split('').map((c,i)=>`<span class="t" style="animation-delay:${i*25}ms">${c.toUpperCase()}</span>`).join('');
-  if(!w){$('#verdict').innerHTML='';$('#defcard').hidden=true;return}
+  if(!w){$('#verdict').innerHTML='';return}
   if(!WORDS){$('#verdict').innerHTML='<span class="muted">Loading lexicon…</span>';return}
   const inLex=WORDS.has(w),good=inLex&&w.length>=minLen;
-  $('#verdict').innerHTML=`<span class="pill ${good?'yes':'no'}">${good?'Playable':inLex?'Too short for your rules':'Not in the lexicon'}</span><span>${w.length} tile${w.length>1?'s':''} · ${w.length} point${w.length>1?'s':''}</span>`;
-  if(good)addHist(w);
-  renderSteals(w);
-  $('#defcard').hidden=false;$('#defs').innerHTML='<span class="spin"></span>';
-  let html='',found=false;
-  for(const s of stems(w)){const d=(await shard(s[0]))[s];if(my!==seq)return;
-    if(d){found=true;if(s!==w)html+=`<p class="muted" style="margin:0">Form of <b>${esc(s.toUpperCase())}</b></p>`;
-      html+=d.map(x=>{const[p,g]=x.split('|');return`<p class="def"><i>${POS[p]||p}</i>${esc(g)}</p>`}).join('');break}}
-  if(found){$('#defs').innerHTML=html;return}
-  if(!inLex){$('#defs').innerHTML='<p class="def muted">No definition — this word isn’t in the lexicon.</p>';return}
-  const sample=await getSample();if(my!==seq)return;
-  if(!sample){$('#defs').innerHTML=`<p class="def muted">It’s a valid word, but there’s no definition on file. <a href="https://en.wiktionary.org/wiki/${encodeURIComponent(w)}">Look it up on Wiktionary</a>.</p>`;return}
-  $('#defs').innerHTML='<p class="def muted"><span class="spin"></span> Asking Claude — this is a rarer word…</p>';
-  try{const r=await sample(`Define the word "${w}" as it is accepted in word games such as Scrabble (Collins Scrabble Words). It may be a rare, dialect, archaic or inflected form. Reply ONLY with JSON: {"pos":"noun|verb|adjective|adverb|interjection|other","definition":"plain definition, max 25 words","base":"base word if this is an inflected form, else empty"}`,{modelTier:'quick',cache:true});
-    if(my!==seq)return;const j=JSON.parse(r.text.slice(r.text.indexOf('{'),r.text.lastIndexOf('}')+1));
-    $('#defs').innerHTML=(j.base?`<p class="muted" style="margin:0">Form of <b>${esc(String(j.base).toUpperCase())}</b></p>`:'')+`<p class="def"><i>${esc(j.pos||'')}</i>${esc(j.definition||'')}</p><p class="muted" style="margin:0">Definition written by Claude — may be imperfect for very obscure words.</p>`}
-  catch(e){if(my===seq)$('#defs').innerHTML=`<p class="def muted">Valid word, but the definition couldn’t be fetched. <a href="https://en.wiktionary.org/wiki/${encodeURIComponent(w)}">Try Wiktionary</a>.</p>`}}
+  $('#verdict').innerHTML=`<span class="pill ${good?'yes':'no'}">${good?'Playable':inLex?'Too short for your rules':'Not a word'}</span><span>${w.length} tile${w.length>1?'s':''} · ${w.length} point${w.length>1?'s':''}</span>`;
+  if(good){addHist(w);$('#gdef').value='';$('#guess').hidden=false;$('#gbtn').disabled=false;$('#gbtn').textContent='Check my definition'}}
+$('#guess').addEventListener('submit',async e=>{e.preventDefault();const w=cur,my=seq,guess=$('#gdef').value.trim();
+  if(!guess){$('#gdef').focus();return}
+  const btn=$('#gbtn');btn.disabled=true;btn.innerHTML='<span class="spin"></span> Checking…';
+  const d=await getDefs(w);const sample=await getSample();if(my!==seq)return;
+  if(sample){
+    try{const r=await sample(`A player in a word game typed the word "${w.toUpperCase()}" and wrote this definition for it: """${guess.slice(0,400)}"""
+${d?'Dictionary senses: '+d.list.map(x=>x.pos+': '+x.def).join(' | ')+(d.lemma!==w?' (these are for the base word '+d.lemma+')':''):'There is no dictionary entry on file; use your own knowledge of the word as accepted in Collins Scrabble Words (it may be rare, dialect or an inflected form).'}
+Decide if the player's definition is correct. Be fair, like a friendly judge at a games night: it counts as correct if it captures the core meaning of ANY real sense of the word, even if worded loosely, informally or misspelled. It is wrong if it describes a different word, is too vague to show they know it (e.g. "a thing"), or just restates the word.
+Reply ONLY with JSON: {"correct":true|false,"reason":"one short friendly sentence explaining why"${d?'':',"pos":"part of speech","definition":"plain definition, max 25 words","base":"base word if inflected, else empty"'}}`,{modelTier:'default'});
+      if(my!==seq)return;const j=JSON.parse(r.text.slice(r.text.indexOf('{'),r.text.lastIndexOf('}')+1));
+      $('#guess').hidden=true;verdictFx(!!j.correct,String(j.reason||''));
+      if(d)showDefs(d.list,false,d.lemma);else showDefs(j.definition?[{pos:j.pos,def:j.definition}]:[],!!j.definition,j.base);return}
+    catch(err){if(my!==seq)return}}
+  // no Claude here: show the answer and let the table decide
+  $('#guess').hidden=true;if(d)showDefs(d.list,false,d.lemma);else showDefs([],false);
+  const j=$('#judge');j.hidden=false;j.className='judge ask';
+  j.innerHTML='<b>You decide</b>Compare with the definition below — were they right?<div class="vote"><button class="btn" type="button" data-v="1">✓ Right</button><button class="btn" type="button" data-v="0">✗ Wrong</button></div>'});
+$('#judge').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)verdictFx(b.dataset.v==='1','')});
 function counts(w){const c=new Uint8Array(26);for(const ch of w)c[ch.charCodeAt(0)-97]++;return c}
 function renderSteals(w){return;if(w.length<2||!WORDS.has(w)){$('#stealcard').hidden=true;return}
   const base=counts(w);let html='';
@@ -214,7 +241,7 @@ function addHist(w){hist=[w,...hist.filter(x=>x!==w)].slice(0,16);store.set('his
 function showHist(){$('#histcard').hidden=!hist.length;$('#hist').innerHTML=hist.map(x=>`<button type="button" class="chip" data-w="${esc(x)}">${esc(x.toUpperCase())}</button>`).join('')}
 $('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b){$('#q').value=b.dataset.w;lookup(b.dataset.w)}});showHist();
 let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>lookup(e.target.value),180)});
-$('#sf').addEventListener('submit',e=>{e.preventDefault();lookup($('#q').value);$('#q').blur()});
+$('#sf').addEventListener('submit',e=>{e.preventDefault();clearTimeout(tm);lookup($('#q').value);if(!$('#guess').hidden)$('#gdef').focus();else $('#q').blur()});
 
 /* ---------- players + counter ---------- */
 let results=null;
